@@ -2,321 +2,112 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
     <title>С Новым Годом!</title>
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-        body {
-            background-color: #0b0e14;
-            color: #ffffff;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            overflow: hidden;
-            font-family: 'Courier New', Courier, monospace;
-        }
-        #screen-wrapper {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100vw;
-            height: 100vh;
-            padding: 10px;
-        }
-        #console {
-            display: grid;
-            background-color: #000000;
-            padding: 12px;
-            border-radius: 10px;
-            box-shadow: 0 0 25px rgba(46, 204, 113, 0.25);
-            user-select: none;
-        }
-        .cell {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            line-height: 1;
-        }
-        .hint {
-            position: fixed;
-            bottom: 10px;
-            font-size: 12px;
-            color: #667;
-            font-family: sans-serif;
-            text-align: center;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body { width: 100%; height: 100dvh; background: #000; color: #fff; overflow: hidden; font-family: 'Courier New', monospace; }
+        #wrap { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100dvh; }
+        #console { display: grid; background: #000; user-select: none; }
+        .cell { display: flex; align-items: center; justify-content: center; font-weight: bold; line-height: 1; }
+        .hint { position: fixed; bottom: 10px; left: 0; right: 0; font: 12px sans-serif; color: rgba(255,255,255,.35); text-align: center; pointer-events: none; transition: opacity .5s; }
     </style>
 </head>
 <body>
-
-<div id="screen-wrapper">
-    <div id="console"></div>
-</div>
-<div class="hint">Нажмите на экран, чтобы изменить скорость мерцания</div>
-
+<div id="wrap"><div id="console"></div></div>
+<div class="hint" id="hint">Нажмите на экран, чтобы ускорить гирлянды</div>
 <script>
-    const ROWS = 26;
-    const COLS = 79;
-    const OFFSET_X = 22;
+    const COLORS = { 0:'#000', 1:'#e74c3c', 2:'#27ae60', 3:'#f1c40f', 4:'#3498db', 5:'#9b59b6', 6:'#1abc9c', 7:'#ecf0f1' };
+    const con = document.getElementById('console');
+    let grid = [], ROWS = 26, COLS = 79, isPort = false, col = 1, speed = 400;
 
-    const ANSI_COLORS = {
-        0: '#000000',
-        1: '#e74c3c',
-        2: '#27ae60',
-        3: '#f1c40f',
-        4: '#3498db',
-        5: '#9b59b6',
-        6: '#1abc9c',
-        7: '#ecf0f1'
-    };
-
-    const consoleEl = document.getElementById('console');
-    const grid = [];
-
-    for (let r = 1; r <= ROWS; r++) {
-        grid[r] = [];
-        for (let c = 1; c <= COLS; c++) {
-            const div = document.createElement('div');
-            div.className = 'cell';
-            consoleEl.appendChild(div);
-            grid[r][c] = div;
-        }
-    }
-
-    function printAt(r, origCol, text, fg, bg) {
-        const startCol = origCol - OFFSET_X;
-        for (let i = 0; i < text.length; i++) {
-            const c = startCol + i;
-            if (r >= 1 && r <= ROWS && c >= 1 && c <= COLS) {
-                const cell = grid[r][c];
-                cell.textContent = text[i];
-                cell.style.color = ANSI_COLORS[fg] || '#fff';
-                cell.style.backgroundColor = (bg === 3 && r >= 21) ? '#8e5a2b' : (ANSI_COLORS[bg] || '#000');
-            }
-        }
-    }
-
-    function clearGrid() {
+    function build() {
+        isPort = window.innerHeight > window.innerWidth;
+        ROWS = isPort ? 43 : 26;
+        COLS = isPort ? 45 : 79;
+        con.innerHTML = ''; grid = [];
         for (let r = 1; r <= ROWS; r++) {
+            grid[r] = [];
             for (let c = 1; c <= COLS; c++) {
-                grid[r][c].textContent = ' ';
-                grid[r][c].style.backgroundColor = '#000000';
+                const d = document.createElement('div');
+                d.className = 'cell';
+                con.appendChild(d);
+                grid[r][c] = d;
+            }
+        }
+        resize();
+    }
+
+    function resize() {
+        const cw = Math.min(window.innerWidth / COLS, (window.innerHeight / ROWS) / 1.35);
+        const ch = Math.min(window.innerHeight / ROWS, cw * 1.55);
+        con.style.gridTemplateColumns = `repeat(${COLS}, ${cw}px)`;
+        con.style.gridTemplateRows = `repeat(${ROWS}, ${ch}px)`;
+        con.style.fontSize = `${Math.max(7, Math.floor(Math.min(cw, ch) * 0.9))}px`;
+    }
+
+    function put(r, c, txt, fg, bg, trunk = false) {
+        for (let i = 0; i < txt.length; i++) {
+            const x = c + i;
+            if (r >= 1 && r <= ROWS && x >= 1 && x <= COLS) {
+                grid[r][x].textContent = txt[i];
+                grid[r][x].style.color = COLORS[fg] || '#fff';
+                grid[r][x].style.backgroundColor = trunk ? '#8e5a2b' : (COLORS[bg] || '#000');
             }
         }
     }
 
-    function resizeConsole() {
-        const w = window.innerWidth - 24;
-        const h = window.innerHeight - 40;
-        const cellW = Math.floor(w / COLS);
-        const cellH = Math.floor(h / ROWS);
-        const cw = Math.max(3, Math.min(cellW, Math.floor(cellH / 1.65)));
-        const ch = Math.floor(cw * 1.65);
+    function draw() {
+        for (let r = 1; r <= ROWS; r++)
+            for (let c = 1; c <= COLS; c++) { grid[r][c].textContent = ' '; grid[r][c].style.backgroundColor = '#000'; }
 
-        consoleEl.style.gridTemplateColumns = `repeat(${COLS}, ${cw}px)`;
-        consoleEl.style.gridTemplateRows = `repeat(${ROWS}, ${ch}px)`;
-        consoleEl.style.fontSize = `${Math.max(6, Math.floor(ch * 0.8))}px`;
+        const ox = isPort ? -17 : -22;
+        const tree = (r, c, t, fg, bg, tr = false) => put(r, c + ox, t, fg, bg, tr);
+
+        for (let r = 25; r >= 21; r--) tree(r, 39, '   ', 3, 3, true);
+        for (let n = 56, x = 25, y = 20; x < n; n--, x++, y--) tree(y, x, ' '.repeat(n - x), 2, 2);
+
+        const toys = [[17,31,1],[20,27,5],[19,37,4],[18,46,6],[20,48,1],[16,42,5],[14,46,4],[15,36,6],[13,42,1],[9,39,5],[7,40,4],[20,34,6],[20,42,4],[19,51,5],[16,30,4],[15,48,1],[14,33,5],[12,39,6],[11,35,1],[11,44,5],[8,41,1]];
+        toys.forEach(([r, c, cl]) => tree(r, c, '@', cl, 2));
+
+        tree(1, 40, '^', 3, 1); tree(2, 39, '***', 3, 1); tree(3, 36, '*********', 3, 1);
+        tree(4, 38, '*****', 3, 1); tree(5, 37, '**', 3, 1); tree(5, 42, '**', 3, 1);
+
+        tree(19, 26, '=====', col, 2); tree(18, 30, '=========', col, 2);
+        tree(17, 38, '========', col, 2); tree(16, 45, '=====', col, 2);
+        for (let c = 13, d = 33; c !== 8; c--, d += 2) tree(c, d, '===', col, 2);
+
+        const tx = isPort ? -55 : -22, sy = isPort ? 23 : 0;
+        const txt = (r, c, s, row2 = false) => put(r + sy, c + tx + (isPort && row2 ? 2 : 0), s, 1, col);
+
+        // С НОВЫМ
+        txt(4,59,'    '); txt(5,58,' '); txt(6,57,' '); txt(7,57,' '); txt(8,57,' '); txt(9,58,' '); txt(10,59,'    ');
+        for (let r=4; r<=10; r++) { txt(r,66,' '); txt(r,70,' '); } txt(7,67,'   ');
+        txt(4,73,'    '); for (let r=5; r<=9; r++) { txt(r,72,' '); txt(r,77,' '); } txt(10,73,'    ');
+        for (let r=4; r<=10; r++) txt(r,79,' '); txt(4,80,'   '); txt(5,83,' '); txt(6,83,' '); txt(7,80,'   '); txt(8,83,' '); txt(9,83,' '); txt(10,80,'   ');
+        for (let r=4; r<=10; r++) { txt(r,85,' '); txt(r,91,' '); } txt(7,86,'   '); txt(8,89,' '); txt(9,89,' '); txt(10,86,'   ');
+        for (let r=4; r<=10; r++) { txt(r,93,' '); txt(r,99,' '); } txt(5,94,' '); txt(5,98,' '); txt(6,95,' '); txt(6,97,' '); txt(7,96,' ');
+
+        // ГОДОМ!
+        for (let r=12; r<=18; r++) txt(r,57,' ',true); txt(12,58,'    ',true);
+        txt(12,64,'    ',true); for (let r=13; r<=17; r++) { txt(r,63,' ',true); txt(r,68,' ',true); } txt(18,64,'    ',true);
+        txt(12,72,'   ',true); for (let r=13; r<=16; r++) { txt(r,71,' ',true); txt(r,75,' ',true); } txt(17,70,'       ',true); txt(18,70,' ',true); txt(18,76,' ',true);
+        txt(12,79,'    ',true); for (let r=13; r<=17; r++) { txt(r,78,' ',true); txt(r,83,' ',true); } txt(18,79,'    ',true);
+        for (let r=12; r<=18; r++) { txt(r,85,' ',true); txt(r,91,' ',true); } txt(13,86,' ',true); txt(13,90,' ',true); txt(14,87,' ',true); txt(14,89,' ',true); txt(15,88,' ',true);
+        for (let r=12; r<=16; r++) txt(r,94,' ',true); txt(18,94,' ',true);
+
+        col = col === 1 ? 3 : (col === 6 ? 1 : col + 1);
     }
 
-    window.addEventListener('resize', resizeConsole);
-    resizeConsole();
-
-    let col = 1;
-    let speed = 400;
-
-    function drawFrame() {
-        clearGrid();
-
-        // 1. Ствол
-        let x = 25;
-        while (x !== 20) {
-            printAt(x, 39, ' ', 3, 3);
-            printAt(x, 40, ' ', 3, 3);
-            printAt(x, 41, ' ', 3, 3);
-            x--;
-        }
-
-        // 2. Крона
-        let n = 56, y = 20;
-        x = 25;
-        while (x < n) {
-            printAt(y, x, ' '.repeat(n - x), 2, 2);
-            n--;
-            x++;
-            y--;
-        }
-
-        // 3. Игрушки (основные)
-        printAt(17, 31, '@', 1, 2);
-        printAt(20, 27, '@', 5, 2);
-        printAt(19, 37, '@', 4, 2);
-        printAt(18, 46, '@', 6, 2);
-        printAt(20, 48, '@', 1, 2);
-        printAt(16, 42, '@', 5, 2);
-        printAt(14, 46, '@', 4, 2);
-        printAt(15, 36, '@', 6, 2);
-        printAt(13, 42, '@', 1, 2);
-        printAt(9, 39, '@', 5, 2);
-        printAt(7, 40, '@', 4, 2);
-
-        // 4. Игрушки (добавленные)
-        printAt(20, 34, '@', 6, 2);
-        printAt(20, 42, '@', 4, 2);
-        printAt(19, 51, '@', 5, 2);
-        printAt(16, 30, '@', 4, 2);
-        printAt(15, 48, '@', 1, 2);
-        printAt(14, 33, '@', 5, 2);
-        printAt(12, 39, '@', 6, 2);
-        printAt(11, 35, '@', 1, 2);
-        printAt(11, 44, '@', 5, 2);
-        printAt(8, 41, '@', 1, 2);
-
-        // 5. Звезда
-        printAt(1, 40, '^', 3, 1);
-        printAt(2, 39, '***', 3, 1);
-        printAt(3, 36, '*********', 3, 1);
-        printAt(4, 38, '*****', 3, 1);
-        printAt(5, 37, '**', 3, 1);
-        printAt(5, 42, '**', 3, 1);
-
-        // 6. Гирлянда 1
-        for (let i = 26; i < 31; i++) printAt(19, i, '=', col, 2);
-        for (let i = 30; i < 39; i++) printAt(18, i, '=', col, 2);
-        for (let i = 38; i < 46; i++) printAt(17, i, '=', col, 2);
-        for (let i = 45; i < 49; i++) printAt(16, i, '=', col, 2);
-        for (let i = 48; i < 50; i++) printAt(16, i, '=', col, 2);
-
-        // 7. Гирлянда 2
-        let c = 13, d = 33;
-        while (c !== 8) {
-            printAt(c, d, '==', col, 2);
-            printAt(c, d + 1, '=', col, 2);
-            c--;
-            d += 2;
-        }
-
-        // 8. Надпись: С НОВЫМ (строки 4-10)
-        // Буква С
-        printAt(4, 59, '    ', 1, col);
-        printAt(5, 58, ' ', 1, col);
-        printAt(6, 57, ' ', 1, col);
-        printAt(7, 57, ' ', 1, col);
-        printAt(8, 57, ' ', 1, col);
-        printAt(9, 58, ' ', 1, col);
-        printAt(10, 59, '    ', 1, col);
-
-        // Буква Н
-        for (let r = 4; r <= 10; r++) {
-            printAt(r, 66, ' ', 1, col);
-            printAt(r, 70, ' ', 1, col);
-        }
-        printAt(7, 67, '   ', 1, col);
-
-        // Буква О
-        printAt(4, 73, '    ', 1, col);
-        for (let r = 5; r <= 9; r++) {
-            printAt(r, 72, ' ', 1, col);
-            printAt(r, 77, ' ', 1, col);
-        }
-        printAt(10, 73, '    ', 1, col);
-
-        // Буква В
-        for (let r = 4; r <= 10; r++) printAt(r, 79, ' ', 1, col);
-        printAt(4, 80, '   ', 1, col);
-        printAt(5, 83, ' ', 1, col);
-        printAt(6, 83, ' ', 1, col);
-        printAt(7, 80, '   ', 1, col);
-        printAt(8, 83, ' ', 1, col);
-        printAt(9, 83, ' ', 1, col);
-        printAt(10, 80, '   ', 1, col);
-
-        // Буква Ы
-        for (let r = 4; r <= 10; r++) {
-            printAt(r, 85, ' ', 1, col);
-            printAt(r, 91, ' ', 1, col);
-        }
-        printAt(7, 86, '   ', 1, col);
-        printAt(8, 89, ' ', 1, col);
-        printAt(9, 89, ' ', 1, col);
-        printAt(10, 86, '   ', 1, col);
-
-        // Буква М
-        for (let r = 4; r <= 10; r++) {
-            printAt(r, 93, ' ', 1, col);
-            printAt(r, 99, ' ', 1, col);
-        }
-        printAt(5, 94, ' ', 1, col);
-        printAt(5, 98, ' ', 1, col);
-        printAt(6, 95, ' ', 1, col);
-        printAt(6, 97, ' ', 1, col);
-        printAt(7, 96, ' ', 1, col);
-
-        // 9. Надпись: ГОДОМ! (строки 12-18)
-        // Буква Г
-        for (let r = 12; r <= 18; r++) printAt(r, 57, ' ', 1, col);
-        printAt(12, 58, '    ', 1, col);
-
-        // Буква О
-        printAt(12, 64, '    ', 1, col);
-        for (let r = 13; r <= 17; r++) {
-            printAt(r, 63, ' ', 1, col);
-            printAt(r, 68, ' ', 1, col);
-        }
-        printAt(18, 64, '    ', 1, col);
-
-        // Буква Д
-        printAt(12, 72, '   ', 1, col);
-        for (let r = 13; r <= 16; r++) {
-            printAt(r, 71, ' ', 1, col);
-            printAt(r, 75, ' ', 1, col);
-        }
-        printAt(17, 70, '       ', 1, col);
-        printAt(18, 70, ' ', 1, col);
-        printAt(18, 76, ' ', 1, col);
-
-        // Буква О
-        printAt(12, 79, '    ', 1, col);
-        for (let r = 13; r <= 17; r++) {
-            printAt(r, 78, ' ', 1, col);
-            printAt(r, 83, ' ', 1, col);
-        }
-        printAt(18, 79, '    ', 1, col);
-
-        // Буква М
-        for (let r = 12; r <= 18; r++) {
-            printAt(r, 85, ' ', 1, col);
-            printAt(r, 91, ' ', 1, col);
-        }
-        printAt(13, 86, ' ', 1, col);
-        printAt(13, 90, ' ', 1, col);
-        printAt(14, 87, ' ', 1, col);
-        printAt(14, 89, ' ', 1, col);
-        printAt(15, 88, ' ', 1, col);
-
-        // Восклицательный знак !
-        for (let r = 12; r <= 16; r++) printAt(r, 94, ' ', 1, col);
-        printAt(18, 94, ' ', 1, col);
-
-        // Смена цвета
-        if (col === 1) col = 3;
-        else if (col === 6) col = 1;
-        else col++;
-    }
-
-    drawFrame();
-    let timer = setInterval(drawFrame, speed);
-
+    build(); draw();
+    window.addEventListener('resize', () => (window.innerHeight > window.innerWidth) !== isPort ? (build(), draw()) : resize());
+    let timer = setInterval(draw, speed);
     document.body.addEventListener('click', () => {
         speed = speed === 400 ? 150 : 400;
         clearInterval(timer);
-        timer = setInterval(drawFrame, speed);
+        timer = setInterval(draw, speed);
+        document.getElementById('hint').style.opacity = '0';
     });
 </script>
 </body>
